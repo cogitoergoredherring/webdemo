@@ -1,153 +1,247 @@
 <!DOCTYPE html>
 <html lang="en-us">
-  <head>
-    <meta charset="utf-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Unity WebGL Player | ??? WEB PORT</title>
-    <style>
-      #gate {
-        position: fixed;
-        inset: 0;
-        background: #000;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 10;
-      }
-      #gate-input {
-        width: 260px;
-        padding: 12px 14px;
-        background: #000;
-        color: #fff;
-        border: 1px solid #444;
-        border-radius: 0;
-        font: 16px monospace;
-        text-align: center;
-        outline: none;
-      }
-      #gate-input:focus { border-color: #888; }
-      #gate-input.wrong {
-        border-color: #c33;
-        animation: shake 0.3s;
-      }
-      @keyframes shake {
-        25% { transform: translateX(-6px); }
-        75% { transform: translateX(6px); }
-      }
-    </style>
-  </head>
-  <body style="display: flex; align-items: center; justify-content: center; min-height: 100vh; text-align: center; padding: 0; border: 0; margin: 0; background: #000;">
 
-    <div id="gate">
-      <form id="gate-form" autocomplete="off">
-        <input id="gate-input" type="password" placeholder="enter wise words..."
-               autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
-      </form>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Source+Sans+3:ital,wght@0,200..900;1,200..900&display=swap"
+    rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+  <title>Unity WebGL Player | ??? WEB PORT</title>
+  <style>
+    body {
+      font-family: "Source Sans 3", "sans-serif";
+    }
+
+    #gate {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    #gate-input {
+      font-family: "Source Sans 3", "sans-serif";
+      width: 260px;
+      padding: 12px 14px;
+      background: #000;
+      color: #fff;
+      border: 1px solid #444;
+      border-radius: 0;
+      text-align: center;
+      outline: none;
+    }
+
+    #gate-input:focus {
+      border-color: #888;
+    }
+
+    #gate-input.wrong {
+      border-color: #c33;
+      animation: shake 0.3s;
+    }
+
+    @keyframes shake {
+      25% {
+        transform: translateX(-6px);
+      }
+
+      75% {
+        transform: translateX(6px);
+      }
+    }
+
+    .code-container {
+      background: #111;
+      border: 1px solid #333;
+      text-align: left;
+      width: min(700px, 90vw);
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    .code-header {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px;
+      border-bottom: 1px solid #333;
+      color: #aaa;
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    pre {
+      margin: 0;
+      padding: 16px;
+      overflow-x: auto;
+    }
+
+    button {
+      font-family: "Source Sans 3", monospace;
+    }
+
+    code {
+      font-family: "JetBrains Mono", monospace;
+    }
+  </style>
+</head>
+
+<body
+  style="display: flex; align-items: center; justify-content: center; min-height: 100vh; text-align: center; padding: 0; border: 0; margin: 0; background: #000;">
+
+  <div id="gate">
+    <form id="gate-form" autocomplete="off">
+      <input id="gate-input" type="password" placeholder="enter wise words..." autocomplete="off" autocapitalize="off"
+        spellcheck="false" autofocus>
+    </form>
+  </div>
+
+  <div id="injectPage">
+    <div class="code-container">
+      <div class="code-header">
+        <span>launcher.js</span>
+        <button id="copy-button">Copy</button>
+      </div>
+      <pre><code class="language-javascript" id="launcher-code">(() => {
+        console.log("test")
+        })();</code></pre>
     </div>
+  </div>
 
-    <canvas id="unity-canvas" width=1280 height=720 tabindex="-1" style="display: none; width: 1280px; height: 720px; background: #231F20"></canvas>
+  <canvas id="unity-canvas" width=1280 height=720 tabindex="-1"
+    style="display: none; width: 1280px; height: 720px; background: #231F20"></canvas>
 
-    <script>
-      var PASSWORD_HASH = "15e9f01c8d884b";
+  <script>
+    var PASSWORD_HASH = "15e9f01c8d884b";
 
-      function hashPassword(str, seed) {
-        seed = seed || 0;
-        var h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
-        for (var i = 0, ch; i < str.length; i++) {
-          ch = str.charCodeAt(i);
-          h1 = Math.imul(h1 ^ ch, 2654435761);
-          h2 = Math.imul(h2 ^ ch, 1597334677);
-        }
-        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-        return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+    function hashPassword(str, seed) {
+      seed = seed || 0;
+      var h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+      for (var i = 0, ch; i < str.length; i++) {
+        ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
       }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+    }
 
-      var gate = document.getElementById("gate");
-      var gateForm = document.getElementById("gate-form");
-      var gateInput = document.getElementById("gate-input");
-      var canvas = document.querySelector("#unity-canvas");
+    var gate = document.getElementById("gate");
+    var inject = document.getElementById("injectPage")
+    var gateForm = document.getElementById("gate-form");
+    var gateInput = document.getElementById("gate-input");
+    var canvas = document.querySelector("#unity-canvas");
 
-      function startGame() {
-        gate.parentNode.removeChild(gate);
-        canvas.style.display = "block";
+    inject.style.display = "none";
 
-        var loader = document.createElement("script");
-        loader.src = "Build/buildv2.loader.js";
-        loader.onload = function () {
-          createUnityInstance(canvas, {
-            dataUrl: "Build/buildv2.data.unityweb",
-            frameworkUrl: "Build/buildv2.framework.js.unityweb",
-            codeUrl: "Build/buildv2.wasm.unityweb",
-            streamingAssetsUrl: "StreamingAssets",
-            companyName: "Hakita and Cake Logic",
-            productName: "ULTRAKILL WEB PORT",
-            productVersion: "1.4",
-            // matchWebGLToCanvasSize: false, // Uncomment this to separately control WebGL canvas render size and DOM element size.
-            // devicePixelRatio: 1, // Uncomment this to override low DPI rendering on high DPI displays.
-          });
-          canvas.focus();
-        };
-        document.body.appendChild(loader);
-      }
+    function showInject() {
+      gate.style.display = "none";
+      inject.style.display = "";
+    }
 
-      var alreadyUnlocked = false;
-      //try { alreadyUnlocked = sessionStorage.getItem("gate-ok") === PASSWORD_HASH; } catch (e) {}
+    function startGame() {
+      gate.parentNode.removeChild(gate);
+      canvas.style.display = "block";
 
-      if (alreadyUnlocked) {
-        startGame();
-      } else {
-        gateInput.focus();
-
-        gateForm.addEventListener("submit", function (event) {
-          event.preventDefault();
-
-          if (hashPassword(gateInput.value) === PASSWORD_HASH) {
-            try { sessionStorage.setItem("gate-ok", PASSWORD_HASH); } catch (e) {}
-            startGame();
-          } else {
-            gateInput.value = "";
-            gateInput.classList.remove("wrong");
-            void gateInput.offsetWidth;
-            gateInput.classList.add("wrong");
-          }
+      var loader = document.createElement("script");
+      loader.src = "Build/buildv2.loader.js";
+      loader.onload = function () {
+        createUnityInstance(canvas, {
+          dataUrl: "Build/buildv2.data.unityweb",
+          frameworkUrl: "Build/buildv2.framework.js.unityweb",
+          codeUrl: "Build/buildv2.wasm.unityweb",
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: "Hakita and Cake Logic",
+          productName: "ULTRAKILL WEB PORT",
+          productVersion: "1.4",
+          // matchWebGLToCanvasSize: false, // Uncomment this to separately control WebGL canvas render size and DOM element size.
+          // devicePixelRatio: 1, // Uncomment this to override low DPI rendering on high DPI displays.
         });
-      }
+        canvas.focus();
+      };
+      document.body.appendChild(loader);
+    }
 
-      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-        var meta = document.createElement('meta');
-        meta.name = 'viewport';
-        meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
-        document.getElementsByTagName('head')[0].appendChild(meta);
+    var alreadyUnlocked = false;
+    //try { alreadyUnlocked = sessionStorage.getItem("gate-ok") === PASSWORD_HASH; } catch (e) {}
 
-        canvas.style.width = "100%";
-        canvas.style.height = "100%";
-        canvas.style.position = "fixed";
+    if (alreadyUnlocked) {
+      startGame();
+    } else {
+      gateInput.focus();
 
-        document.body.style.textAlign = "left";
-      }
+      gateForm.addEventListener("submit", function (event) {
+        event.preventDefault();
 
-      document.addEventListener("keydown", function (event) {
-        if (event.ctrlKey || event.metaKey) {
-          const key = event.key.toLowerCase();
-
-          if (key === "f") {
-            event.preventDefault();
-          }
-
-          if (key === "s") {
-            event.preventDefault();
-          }
-
-          if (key === "u") {
-            event.preventDefault();
-          }
-
-          if (key === "p") {
-            event.preventDefault();
-          }
+        if (gateInput.value === "injection") {
+          showInject();
+        } else if (hashPassword(gateInput.value) === PASSWORD_HASH) {
+          // try { sessionStorage.setItem("gate-ok", PASSWORD_HASH); } catch (e) { }
+          startGame();
+        } else {
+          gateInput.value = "";
+          gateInput.classList.remove("wrong");
+          void gateInput.offsetWidth;
+          gateInput.classList.add("wrong");
         }
       });
-    </script>
-  </body>
+    }
+
+    if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+      var meta = document.createElement('meta');
+      meta.name = 'viewport';
+      meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
+      document.getElementsByTagName('head')[0].appendChild(meta);
+
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
+      canvas.style.position = "fixed";
+
+      document.body.style.textAlign = "left";
+    }
+
+    document.addEventListener("keydown", function (event) {
+      if (event.ctrlKey || event.metaKey) {
+        const key = event.key.toLowerCase();
+
+        if (key === "f") {
+          event.preventDefault();
+        }
+
+        if (key === "s") {
+          event.preventDefault();
+        }
+
+        if (key === "u") {
+          event.preventDefault();
+        }
+
+        if (key === "p") {
+          event.preventDefault();
+        }
+      }
+    });
+
+    document.getElementById("copy-button").addEventListener("click", async () => {
+      const code = document.getElementById("launcher-code").textContent;
+
+      await navigator.clipboard.writeText(code);
+
+      const button = document.getElementById("copy-button");
+      button.textContent = "Copied!";
+
+      setTimeout(() => {
+        button.textContent = "Copy";
+      }, 1500);
+    });
+  </script>
+</body>
+
 </html>
