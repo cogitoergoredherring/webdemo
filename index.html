@@ -89,6 +89,33 @@
     code {
       font-family: "JetBrains Mono", monospace;
     }
+
+    #webhook-input {
+      font-family: "Source Sans 3", "sans-serif";
+      width: 260px;
+      padding: 12px 14px;
+      background: #000;
+      color: #fff;
+      border: 1px solid #444;
+      border-radius: 0;
+      text-align: center;
+      outline: none;
+    }
+
+    #webhook-status {
+      color: #888;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+
+      #webhookPage {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #000;
+      }
+    }
   </style>
 </head>
 
@@ -98,7 +125,7 @@
   <div id="gate">
     <form id="gate-form" autocomplete="off">
       <input id="gate-input" type="password" placeholder="enter wise words..." autocomplete="off" autocapitalize="off"
-        spellcheck="false" autofocus>
+        spellcheck="false">
     </form>
   </div>
 
@@ -108,17 +135,91 @@
         <span>launcher.js</span>
         <button id="copy-button">Copy</button>
       </div>
-      <pre><code class="language-javascript" id="launcher-code">(() => {
-        console.log("test")
-        })();</code></pre>
+      <pre><code class="language-javascript" id="launcher-code">Loading launcher.js...</code></pre>
     </div>
+  </div>
+
+  <div id="webhookPage">
+    <form id="webhook-form" autocomplete="off">
+      <input id="webhook-input" type="text" placeholder="speak your mind." autocomplete="off" autocapitalize="off"
+        spellcheck="false">
+      <p id="webhook-status"></p>
+    </form>
   </div>
 
   <canvas id="unity-canvas" width=1280 height=720 tabindex="-1"
     style="display: none; width: 1280px; height: 720px; background: #231F20"></canvas>
 
   <script>
-    var PASSWORD_HASH = "15e9f01c8d884b";
+    const PASSWORD_HASH = "15e9f01c8d884b";
+    const RSA_PUBLIC_KEY = {
+      alg: "RSA-OAEP-256",
+      e: "AQAB",
+      ext: true,
+      key_ops: ["encrypt"],
+      kty: "RSA",
+      n: "rWdTgXauhnoncyndnnVnUjXhCaKDVPVBXKJK5P8LtVcRTrtwUPxmz8_LtwVOoqiMqEI3IMthWOsIs5DldCbr5rSNnXgKLuWREk4BYWFeHukdaRTGhT8Mx5RVQdr1UFSoJkngKnfrzSwelRP84iZoDsDCqZerfuWNKM2hNQZ4EaPU867Nzh0SK4zatQIiYz3_g61RMRcP9XWqHd13M4pehFC2T1zuelT9SJPu8WuGQ-d0ST3fAtwyPLVm4wwsjz6-R-012pzh3VJAYwQnlJNBenZRZdy5TJuTA3UWOcZ4J7mS4qeZcXiOv4075B83r9MoUBsqQKlgc7t0pxcnTSdxew"
+    };
+
+    function toBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = "";
+
+      for (const byte of bytes) {
+        binary += String.fromCharCode(byte);
+      }
+
+      return btoa(binary);
+    }
+
+    async function encryptMessage(message) {
+      const publicKey = await crypto.subtle.importKey(
+        "jwk",
+        RSA_PUBLIC_KEY,
+        {
+          name: "RSA-OAEP",
+          hash: "SHA-256"
+        },
+        false,
+        ["encrypt"]
+      );
+
+      const aesKey = await crypto.subtle.generateKey(
+        {
+          name: "AES-GCM",
+          length: 256
+        },
+        true,
+        ["encrypt", "decrypt"]
+      );
+
+      const iv = crypto.getRandomValues(new Uint8Array(12))
+      const encodedMessage = new TextEncoder().encode(message);
+
+      const ciphertext = await crypto.subtle.encrypt(
+        {
+          name: "AES-GCM",
+          iv
+        },
+        aesKey,
+        encodedMessage
+      );
+
+      const rawAESKey = await crypto.subtle.exportKey("raw", aesKey);
+      const encryptedKey = await crypto.subtle.encrypt(
+        {
+          name: "RSA-OAEP"
+        },
+        publicKey,
+        rawAESKey
+      );
+
+      return {
+        encryptedKey: toBase64(encryptedKey),
+        iv: toBase64(iv),
+        ciphertext: toBase64(ciphertext)
+      };
+    }
 
     function hashPassword(str, seed) {
       seed = seed || 0;
@@ -134,20 +235,67 @@
     }
 
     var gate = document.getElementById("gate");
-    var inject = document.getElementById("injectPage")
+    var inject = document.getElementById("injectPage");
+    var webhook = document.getElementById("webhookPage");
+
     var gateForm = document.getElementById("gate-form");
     var gateInput = document.getElementById("gate-input");
     var canvas = document.querySelector("#unity-canvas");
 
+    var webhookForm = document.getElementById("webhook-form")
+    var webhookInput = document.getElementById("webhook-input")
+
     inject.style.display = "none";
+    webhook.style.display = "none";
 
     function showInject() {
       gate.style.display = "none";
+      webhook.style.display = "none";
       inject.style.display = "";
     }
 
+    function showWebhookPage() {
+      gate.style.display = "none";
+      inject.style.display = "none";
+      webhook.style.display = "flex";
+
+      webhookInput.focus();
+    }
+
+    const LAUNCHER_URL = "./launcher.js";
+
+    async function loadLauncher() {
+      const codeElement = document.getElementById("launcher-code");
+
+      try {
+        const response = await fetch(LAUNCHER_URL);
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const code = await response.text();
+
+        codeElement.textContent = code;
+
+        Prism.highlightElement(codeElement);
+
+      } catch (error) {
+        codeElement.textContent = "Failed to load launcher.js!";
+        console.error(error);
+      }
+    }
+
+    window.addEventListener("load", () => {
+      document.getElementById("gate-input")?.focus();
+    });
+
+    loadLauncher();
+
     function startGame() {
       gate.parentNode.removeChild(gate);
+      webhook.parentNode.removeChild(webhook);
+      inject.parentNode.removeChild(inject);
       canvas.style.display = "block";
 
       var loader = document.createElement("script");
@@ -169,30 +317,71 @@
       document.body.appendChild(loader);
     }
 
-    var alreadyUnlocked = false;
-    //try { alreadyUnlocked = sessionStorage.getItem("gate-ok") === PASSWORD_HASH; } catch (e) {}
+    gateInput.focus();
 
-    if (alreadyUnlocked) {
-      startGame();
-    } else {
-      gateInput.focus();
+    gateForm.addEventListener("submit", function (event) {
+      event.preventDefault();
 
-      gateForm.addEventListener("submit", function (event) {
-        event.preventDefault();
+      if (gateInput.value === "injection") {
+        showInject();
+      } else if (gateInput.value === "webhook") {
+        showWebhookPage();
+      } else if (hashPassword(gateInput.value) === PASSWORD_HASH) {
+        // try { sessionStorage.setItem("gate-ok", PASSWORD_HASH); } catch (e) { }
+        startGame();
+      } else {
+        gateInput.value = "";
+        gateInput.classList.remove("wrong");
+        void gateInput.offsetWidth;
+        gateInput.classList.add("wrong");
+      }
+    });
 
-        if (gateInput.value === "injection") {
-          showInject();
-        } else if (hashPassword(gateInput.value) === PASSWORD_HASH) {
-          // try { sessionStorage.setItem("gate-ok", PASSWORD_HASH); } catch (e) { }
-          startGame();
-        } else {
-          gateInput.value = "";
-          gateInput.classList.remove("wrong");
-          void gateInput.offsetWidth;
-          gateInput.classList.add("wrong");
-        }
+
+    const WORKER_URL = "https://discoprox.tacofard.workers.dev/";
+
+    async function callAPI(message) {
+      const encryptedPayload = await encryptMessage(message);
+
+      const response = await fetch(WORKER_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(encryptedPayload)
       });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
     }
+
+    const webhookStatus = document.getElementById("webhook-status");
+
+    webhookForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const message = webhookInput.value.trim();
+
+      if (!message) return;
+
+      webhookInput.disabled = true;
+      webhookStatus.textContent = "encrypting...";
+
+      try {
+        await callAPI(message);
+
+        webhookStatus.textContent = "success!";
+        webhookInput.value = "";
+      } catch (error) {
+        console.error("Webhook failed:", error);
+        webhookStatus.textContent = "failure";
+      } finally {
+        webhookInput.disabled = false;
+        webhookInput.focus();
+      }
+    });
+
 
     if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
       var meta = document.createElement('meta');
@@ -232,15 +421,21 @@
     document.getElementById("copy-button").addEventListener("click", async () => {
       const code = document.getElementById("launcher-code").textContent;
 
-      await navigator.clipboard.writeText(code);
+      try {
+        await navigator.clipboard.writeText(code);
 
-      const button = document.getElementById("copy-button");
-      button.textContent = "Copied!";
+        const button = document.getElementById("copy-button");
+        button.textContent = "Copied!";
 
-      setTimeout(() => {
-        button.textContent = "Copy";
-      }, 1500);
+        setTimeout(() => {
+          button.textContent = "Copy";
+        }, 1500);
+      } catch (error) {
+        console.error("Clipboard failed:", error);
+      }
     });
+
+    Prism.highlightAll();
   </script>
 </body>
 
